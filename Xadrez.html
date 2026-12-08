@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Xadrez</title>
+<meta name="claude:search" content="Jogo de xadrez para dois jogadores no mesmo aparelho, com tabuleiro verde e creme parecido com o do chess.com. Todas as regras: xeque, xeque-mate, empate por afogamento, roque, en passant e promoção. Mostra os lances possíveis, a lista de lances e tem botões para desfazer e virar o tabuleiro.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f1efe9;--fg:#262421;--card:#fff;--mut:#6f6b62;--lt:#ebecd0;--dk:#739552;--sz:min(94vw,560px);color-scheme:light}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#262421;--fg:#f0eee8;--card:#34312d;--mut:#a39e92;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#262421;--fg:#f0eee8;--card:#34312d;--mut:#a39e92;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Nunito Sans",system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0 24px}
+.bar{width:var(--sz);display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:15px}
+.bar i{width:10px;height:10px;border-radius:50%;background:var(--dk);display:inline-block;margin-right:8px;opacity:.25}
+.bar.on i{opacity:1}
+#board{width:var(--sz);height:var(--sz);display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);border-radius:6px;overflow:hidden;position:relative;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.l{background:var(--lt)}.d{background:var(--dk)}
+.sq.last.l{background:#f5f682}.sq.last.d{background:#b9ca43}
+.sq.sel.l{background:#f5f682}.sq.sel.d{background:#b9ca43}
+.sq.chk{background:radial-gradient(circle,#ff2a2a 0,#e8534b 40%,transparent 75%),var(--c)}
+.sq.chk.l{--c:var(--lt)}.sq.chk.d{--c:var(--dk)}
+.pc{font-size:calc(var(--sz)/8*.82);line-height:1;pointer-events:none;z-index:1;font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif}
+.pc.w{color:#fff;text-shadow:0 0 1px #000,0 0 1px #000,0 0 2px #000,0 1px 1px #000}
+.pc.b{color:#262421;text-shadow:0 0 1px #ddd,0 0 1px #ddd}
+.sq.mv::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(0,0,0,.16);z-index:2;pointer-events:none}
+.sq.mv.cap::after{width:92%;height:92%;background:none;border:calc(var(--sz)/8*.09) solid rgba(0,0,0,.16)}
+.co{position:absolute;font-size:calc(var(--sz)/8*.17);font-weight:800;pointer-events:none;z-index:3}
+.co.r{top:3%;left:5%}.co.f{bottom:2%;right:6%}
+.l .co{color:var(--dk)}.d .co{color:var(--lt)}
+#st{width:var(--sz);font-weight:800;font-size:17px;text-align:center;min-height:26px}
+#st.end{color:#c0392b}
+.btns{width:var(--sz);display:flex;gap:8px}
+button{flex:1;font:inherit;font-weight:800;font-size:14px;padding:11px 6px;border:0;border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.18)}
+button.main{background:#81b64c;color:#fff;box-shadow:0 3px 0 #5d8a35}
+button:active{transform:translateY(1px)}
+button:focus-visible,summary:focus-visible{outline:3px solid #f5a623;outline-offset:2px}
+#mv{width:var(--sz);background:var(--card);border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.7;max-height:110px;overflow-y:auto;color:var(--mut)}
+#mv b{color:var(--fg);margin-left:6px}
+#mv span{margin-left:6px;color:var(--fg)}
+details{width:var(--sz);background:var(--card);border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.55}
+summary{font-weight:800;cursor:pointer}
+details p{margin:8px 0 0}
+#pro{position:absolute;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:9}
+#pro.on{display:flex}
+#pro div{background:var(--card);border-radius:10px;padding:10px;display:flex;gap:6px}
+#pro button{font-size:calc(var(--sz)/8*.7);padding:2px 8px;line-height:1.2;color:var(--fg)}
+</style>
+</head>
+<body>
+<div class="bar" id="top"><span><i></i><span id="tn">Pretas</span></span></div>
+<div id="board" role="grid" aria-label="Tabuleiro de xadrez"><div id="pro"><div id="pro-in"></div></div></div>
+<div class="bar" id="bot"><span><i></i><span id="bn">Brancas</span></span></div>
+<div id="st"></div>
+<div class="btns">
+  <button class="main" id="nw">Novo jogo</button>
+  <button id="un">Desfazer</button>
+  <button id="fl">Virar</button>
+</div>
+<div id="mv">Os lances aparecem aqui.</div>
+<details>
+  <summary>Como jogar e dar xeque-mate</summary>
+  <p>As brancas começam. Toque numa peça e depois numa casa marcada para mover. Os pontos mostram onde ela pode ir; o anel mostra uma captura.</p>
+  <p>Posição inicial: torres nos cantos, depois cavalos, bispos, a dama na casa da sua cor (dama branca em casa clara, preta em casa escura) e o rei ao lado dela. Na frente ficam os 8 peões.</p>
+  <p>Xeque é quando o rei está sob ataque: você precisa sair, bloquear ou capturar quem ataca. Xeque-mate é quando o rei está sob ataque e não há nenhuma defesa possível: o jogo acaba e quem deu o xeque ganha. Se não houver lance legal mas o rei não estiver em xeque, é empate por afogamento.</p>
+  <p>Também estão valendo o roque (mova o rei duas casas em direção à torre), o en passant e a promoção do peão ao chegar na última fileira.</p>
+</details>
+<script>
+const N8=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+const K8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+const G={k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
+const isW=p=>p<"a";
+const sqn=i=>"abcdefgh"[i&7]+(8-(i>>3));
+let S,H,SAN,sel,LM,flip=false,pend=null;
+
+function att(b,i,w){
+  const r=i>>3,c=i&7;
+  const at=(r2,c2,t)=>{if(r2<0||r2>7||c2<0||c2>7)return false;const p=b[r2*8+c2];return p&&isW(p)===w&&p.toLowerCase()===t};
+  const pr=w?r+1:r-1;
+  if(at(pr,c-1,"p")||at(pr,c+1,"p"))return true;
+  for(const[dr,dc]of N8)if(at(r+dr,c+dc,"n"))return true;
+  for(const[dr,dc]of K8)if(at(r+dr,c+dc,"k"))return true;
+  for(const[dr,dc]of K8){
+    let r2=r+dr,c2=c+dc;
+    while(r2>=0&&r2<8&&c2>=0&&c2<8){
+      const p=b[r2*8+c2];
+      if(p){if(isW(p)===w){const t=p.toLowerCase();if(t==="q"||(dr&&dc?t==="b":t==="r"))return true}break}
+      r2+=dr;c2+=dc;
+    }
+  }
+  return false;
+}
+function gen(s,i){
+  const b=s.b,p=b[i],w=isW(p),t=p.toLowerCase(),r=i>>3,c=i&7,m=[];
+  const ok=(r2,c2)=>r2>=0&&r2<8&&c2>=0&&c2<8;
+  const push=(to,x)=>m.push({f:i,t:to,...x});
+  if(t==="p"){
+    const d=w?-1:1,st=w?6:1,pr=w?0:7;
+    const add=to=>{if(to>>3===pr)for(const q of"qrbn")push(to,{pr:q});else push(to)};
+    if(!b[i+d*8]){add(i+d*8);if(r===st&&!b[i+d*16])push(i+d*16)}
+    for(const dc of[-1,1]){
+      if(!ok(r+d,c+dc))continue;
+      const to=(r+d)*8+c+dc;
+      if(b[to]&&isW(b[to])!==w)add(to);else if(to===s.ep)push(to,{ep:1});
+    }
+  }else if(t==="n"||t==="k"){
+    for(const[dr,dc]of t==="n"?N8:K8){
+      if(!ok(r+dr,c+dc))continue;
+      const to=(r+dr)*8+c+dc;
+      if(!b[to]||isW(b[to])!==w)push(to);
+    }
+    if(t==="k"&&i===(w?60:4)&&!att(b,i,!w)){
+      if(s.c.includes(w?"K":"k")&&!b[i+1]&&!b[i+2]&&!att(b,i+1,!w))push(i+2,{cs:1});
+      if(s.c.includes(w?"Q":"q")&&!b[i-1]&&!b[i-2]&&!b[i-3]&&!att(b,i-1,!w))push(i-2,{cs:-1});
+    }
+  }else{
+    const dirs=t==="b"?K8.slice(4):t==="r"?K8.slice(0,4):K8;
+    for(const[dr,dc]of dirs){
+      let r2=r+dr,c2=c+dc;
+      while(ok(r2,c2)){
+        const to=r2*8+c2;
+        if(b[to]){if(isW(b[to])!==w)push(to);break}
+        push(to);r2+=dr;c2+=dc;
+      }
+    }
+  }
+  return m;
+}
+function app(s,m){
+  const b=s.b.slice(),p=b[m.f],w=isW(p);let c=s.c,ep=-1;
+  b[m.t]=m.pr?(w?m.pr.toUpperCase():m.pr):p;b[m.f]="";
+  if(m.ep)b[m.t+(w?8:-8)]="";
+  if(m.cs){const rf=m.cs>0?m.t+1:m.t-2,rt=m.cs>0?m.t-1:m.t+1;b[rt]=b[rf];b[rf]=""}
+  if(p.toLowerCase()==="p"&&Math.abs(m.t-m.f)===16)ep=(m.f+m.t)/2;
+  const strip=q=>{const x={60:"KQ",4:"kq",63:"K",56:"Q",7:"k",0:"q"}[q];if(x)for(const ch of x)c=c.replace(ch,"")};
+  strip(m.f);strip(m.t);
+  return{b,t:!w,c,ep};
+}
+const chk=(s,w)=>att(s.b,s.b.indexOf(w?"K":"k"),!w);
+const legal=(s,i)=>gen(s,i).filter(m=>!chk(app(s,m),isW(s.b[i])));
+function all(s){
+  const r=[];
+  s.b.forEach((p,i)=>{if(p&&isW(p)===s.t)r.push(...legal(s,i))});
+  return r;
+}
+function san(s,m,n){
+  const p=s.b[m.f],t=p.toLowerCase();let o;
+  if(m.cs)o=m.cs>0?"O-O":"O-O-O";
+  else{
+    const cap=s.b[m.t]||m.ep;
+    if(t==="p")o=(cap?sqn(m.f)[0]+"x":"")+sqn(m.t);
+    else{
+      const amb=all(s).some(x=>x.f!==m.f&&x.t===m.t&&s.b[x.f]===p)?sqn(m.f)[0]:"";
+      o=t.toUpperCase()+amb+(cap?"x":"")+sqn(m.t);
+    }
+    if(m.pr)o+="="+m.pr.toUpperCase();
+  }
+  const c=chk(n,n.t);
+  return o+(all(n).length?(c?"+":""):(c?"#":""));
+}
+function newGame(){
+  S={b:[..."rnbqkbnr",...Array(8).fill("p"),...Array(32).fill(""),...Array(8).fill("P"),..."RNBQKBNR"],t:true,c:"KQkq",ep:-1};
+  H=[];SAN=[];sel=null;LM=null;pend=null;render();
+}
+function play(m){
+  const n=app(S,m);
+  SAN.push(san(S,m,n));H.push({s:S,lm:LM});
+  S=n;LM=[m.f,m.t];sel=null;pend=null;render();
+}
+function click(i){
+  if(pend||!all(S).length)return;
+  const p=S.b[i];
+  if(sel!==null){
+    const ms=legal(S,sel).filter(m=>m.t===i);
+    if(ms.length){
+      if(ms[0].pr){pend=ms;render();return}
+      play(ms[0]);return;
+    }
+  }
+  sel=(p&&isW(p)===S.t&&sel!==i)?i:null;
+  render();
+}
+function render(){
+  const B=document.getElementById("board"),pro=document.getElementById("pro");
+  [...B.querySelectorAll(".sq")].forEach(e=>e.remove());
+  const ms=sel!==null?legal(S,sel):[];
+  const total=all(S).length,check=chk(S,S.t),kp=S.b.indexOf(S.t?"K":"k");
+  let html="";
+  for(let k=0;k<64;k++){
+    const i=flip?63-k:k,r=i>>3,c=i&7,p=S.b[i],mv=ms.find(m=>m.t===i);
+    let cl="sq "+((r+c)%2?"d":"l");
+    if(LM&&LM.includes(i))cl+=" last";
+    if(i===sel)cl+=" sel";
+    if(check&&i===kp)cl+=" chk";
+    if(mv)cl+=" mv"+((p||mv.ep)?" cap":"");
+    html+=`<div class="${cl}" data-i="${i}">`;
+    if(k%8===0)html+=`<span class="co r">${8-r}</span>`;
+    if(k>55)html+=`<span class="co f">${"abcdefgh"[c]}</span>`;
+    if(p)html+=`<span class="pc ${isW(p)?"w":"b"}">${G[p.toLowerCase()]}\uFE0E</span>`;
+    html+="</div>";
+  }
+  B.insertAdjacentHTML("afterbegin",html);
+  const st=document.getElementById("st");
+  st.className=total?"":"end";
+  st.textContent=!total?(check?`Xeque-mate! ${S.t?"As pretas":"As brancas"} vencem.`:"Empate por afogamento."):(check?"Xeque! ":"")+`Vez das ${S.t?"brancas":"pretas"}.`;
+  const top=document.getElementById("top"),bot=document.getElementById("bot");
+  document.getElementById("tn").textContent=flip?"Brancas":"Pretas";
+  document.getElementById("bn").textContent=flip?"Pretas":"Brancas";
+  const wTop=flip;
+  top.className="bar"+(total&&S.t===wTop?" on":"");
+  bot.className="bar"+(total&&S.t!==wTop?" on":"");
+  const mvEl=document.getElementById("mv");
+  if(!SAN.length)mvEl.textContent="Os lances aparecem aqui.";
+  else{
+    let h="";
+    SAN.forEach((x,j)=>{h+=(j%2?"":`<b>${j/2+1}.</b>`)+`<span>${x}</span>`});
+    mvEl.innerHTML=h;mvEl.scrollTop=mvEl.scrollHeight;
+  }
+  if(pend){
+    const w=S.t,pin=document.getElementById("pro-in");
+    pin.innerHTML="";
+    for(const q of"qrbn"){
+      const b=document.createElement("button");
+      b.innerHTML=`<span class="pc ${w?"w":"b"}" style="position:static">${G[q]}\uFE0E</span>`;
+      b.setAttribute("aria-label","Promover");
+      b.onclick=()=>play(pend.find(m=>m.pr===q));
+      pin.appendChild(b);
+    }
+    pro.classList.add("on");
+  }else pro.classList.remove("on");
+}
+document.getElementById("board").addEventListener("click",e=>{
+  const s=e.target.closest(".sq");if(s)click(+s.dataset.i);
+});
+document.getElementById("nw").onclick=newGame;
+document.getElementById("fl").onclick=()=>{flip=!flip;render()};
+document.getElementById("un").onclick=()=>{
+  if(!H.length)return;
+  const h=H.pop();S=h.s;LM=h.lm;SAN.pop();sel=null;pend=null;render();
+};
+newGame();
+</script>
+</body>
+</html>
