@@ -1,0 +1,26 @@
+{
+  "name": "xadrez",
+  "version": "1.0.0",
+  "description": "Xadrez",
+  "author": "Xadrez",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:exe": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.xadrez.app",
+    "productName": "Xadrez",
+    "files": ["main.js", "www/**"],
+    "win": { "target": "portable" }
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2",
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}
